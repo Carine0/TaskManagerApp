@@ -1,0 +1,368 @@
+{
+    "info": {
+      "name": "Task Manager API",
+      "description": "Tests for every endpoint. Run the whole collection in order with the Collection Runner. Start the backend first (default http://localhost:5000).",
+      "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "auth": {
+      "type": "bearer",
+      "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+    },
+    "variable": [
+      { "key": "baseUrl", "value": "http://localhost:5000" },
+      { "key": "password", "value": "Hello123!" },
+      { "key": "email", "value": "" },
+      { "key": "token", "value": "" },
+      { "key": "taskId", "value": "" }
+    ],
+    "item": [
+      {
+        "name": "Health",
+        "item": [
+          {
+            "name": "Health check",
+            "request": {
+              "auth": { "type": "noauth" },
+              "method": "GET",
+              "header": [],
+              "url": { "raw": "{{baseUrl}}/api/health", "host": ["{{baseUrl}}"], "path": ["api", "health"] }
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                    "pm.test('Status is ok', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Auth",
+        "item": [
+          {
+            "name": "Signup - success",
+            "request": {
+              "auth": { "type": "noauth" },
+              "method": "POST",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"fullName\": \"Test User\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+              },
+              "url": { "raw": "{{baseUrl}}/api/auth/signup", "host": ["{{baseUrl}}"], "path": ["api", "auth", "signup"] }
+            },
+            "event": [
+              {
+                "listen": "prerequest",
+                "script": {
+                  "type": "text/javascript",
+                  "exec": ["pm.collectionVariables.set('email', 'user' + Date.now() + '@example.com');"]
+                }
+              },
+              {
+                "listen": "test",
+                "script": {
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                    "pm.test('Returns the user without a password', () => {",
+                    "  const body = pm.response.json();",
+                    "  pm.expect(body.user).to.have.property('id');",
+                    "  pm.expect(body.user).to.not.have.property('password');",
+                    "});"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "Signup - duplicate email (409)",
+            "request": {
+              "auth": { "type": "noauth" },
+              "method": "POST",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"fullName\": \"Test User\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+              },
+              "url": { "raw": "{{baseUrl}}/api/auth/signup", "host": ["{{baseUrl}}"], "path": ["api", "auth", "signup"] }
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "type": "text/javascript",
+                  "exec": ["pm.test('Status is 409', () => pm.response.to.have.status(409));"]
+                }
+              }
+            ]
+          },
+          {
+            "name": "Signup - weak password (400)",
+            "request": {
+              "auth": { "type": "noauth" },
+              "method": "POST",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"fullName\": \"Weak User\",\n  \"email\": \"weak@example.com\",\n  \"password\": \"abc123\"\n}"
+              },
+              "url": { "raw": "{{baseUrl}}/api/auth/signup", "host": ["{{baseUrl}}"], "path": ["api", "auth", "signup"] }
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                    "pm.test('Has an error message', () => pm.expect(pm.response.json()).to.have.property('message'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "Signin - success (saves token)",
+            "request": {
+              "auth": { "type": "noauth" },
+              "method": "POST",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+              },
+              "url": { "raw": "{{baseUrl}}/api/auth/signin", "host": ["{{baseUrl}}"], "path": ["api", "auth", "signin"] }
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                    "const body = pm.response.json();",
+                    "pm.test('Returns a token', () => pm.expect(body.token).to.be.a('string'));",
+                    "pm.collectionVariables.set('token', body.token);"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "Signin - wrong password (401)",
+            "request": {
+              "auth": { "type": "noauth" },
+              "method": "POST",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"WrongPass1!\"\n}"
+              },
+              "url": { "raw": "{{baseUrl}}/api/auth/signin", "host": ["{{baseUrl}}"], "path": ["api", "auth", "signin"] }
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "type": "text/javascript",
+                  "exec": ["pm.test('Status is 401', () => pm.response.to.have.status(401));"]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "Tasks (JWT required)",
+        "item": [
+          {
+            "name": "Create task",
+            "request": {
+              "method": "POST",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": {
+                "mode": "raw",
+                "raw": "{\n  \"title\": \"Write README\",\n  \"description\": \"Document the decisions\"\n}"
+              },
+              "url": { "raw": "{{baseUrl}}/api/tasks", "host": ["{{baseUrl}}"], "path": ["api", "tasks"] }
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                    "const body = pm.response.json();",
+                    "pm.test('Task starts as not completed', () => pm.expect(body.completed).to.eql(false));",
+                    "pm.collectionVariables.set('taskId', body.id);"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "Create task - empty title (400)",
+            "request": {
+              "method": "POST",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": { "mode": "raw", "raw": "{\n  \"title\": \"   \"\n}" },
+              "url": { "raw": "{{baseUrl}}/api/tasks", "host": ["{{baseUrl}}"], "path": ["api", "tasks"] }
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "type": "text/javascript",
+                  "exec": ["pm.test('Status is 400', () => pm.response.to.have.status(400));"]
+                }
+              }
+            ]
+          },
+          {
+            "name": "List my tasks",
+            "request": {
+              "method": "GET",
+              "header": [],
+              "url": { "raw": "{{baseUrl}}/api/tasks", "host": ["{{baseUrl}}"], "path": ["api", "tasks"] }
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                    "pm.test('Returns an array containing the new task', () => {",
+                    "  const tasks = pm.response.json();",
+                    "  pm.expect(tasks).to.be.an('array');",
+                    "  pm.expect(tasks.some(t => t.id == pm.collectionVariables.get('taskId'))).to.be.true;",
+                    "});"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "Update task - mark completed",
+            "request": {
+              "method": "PUT",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": { "mode": "raw", "raw": "{\n  \"completed\": true\n}" },
+              "url": { "raw": "{{baseUrl}}/api/tasks/{{taskId}}", "host": ["{{baseUrl}}"], "path": ["api", "tasks", "{{taskId}}"] }
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                    "pm.test('Task is completed', () => pm.expect(pm.response.json().completed).to.eql(true));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "Update task - edit title and description",
+            "request": {
+              "method": "PUT",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": { "mode": "raw", "raw": "{\n  \"title\": \"Write README (final)\",\n  \"description\": \"Updated\"\n}" },
+              "url": { "raw": "{{baseUrl}}/api/tasks/{{taskId}}", "host": ["{{baseUrl}}"], "path": ["api", "tasks", "{{taskId}}"] }
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "type": "text/javascript",
+                  "exec": [
+                    "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                    "pm.test('Title was updated', () => pm.expect(pm.response.json().title).to.eql('Write README (final)'));"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "name": "Update task - not found (404)",
+            "request": {
+              "method": "PUT",
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": { "mode": "raw", "raw": "{\n  \"completed\": true\n}" },
+              "url": { "raw": "{{baseUrl}}/api/tasks/999999", "host": ["{{baseUrl}}"], "path": ["api", "tasks", "999999"] }
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "type": "text/javascript",
+                  "exec": ["pm.test('Status is 404', () => pm.response.to.have.status(404));"]
+                }
+              }
+            ]
+          },
+          {
+            "name": "Delete task",
+            "request": {
+              "method": "DELETE",
+              "header": [],
+              "url": { "raw": "{{baseUrl}}/api/tasks/{{taskId}}", "host": ["{{baseUrl}}"], "path": ["api", "tasks", "{{taskId}}"] }
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "type": "text/javascript",
+                  "exec": ["pm.test('Status is 200', () => pm.response.to.have.status(200));"]
+                }
+              }
+            ]
+          },
+          {
+            "name": "Delete task - already deleted (404)",
+            "request": {
+              "method": "DELETE",
+              "header": [],
+              "url": { "raw": "{{baseUrl}}/api/tasks/{{taskId}}", "host": ["{{baseUrl}}"], "path": ["api", "tasks", "{{taskId}}"] }
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "type": "text/javascript",
+                  "exec": ["pm.test('Status is 404', () => pm.response.to.have.status(404));"]
+                }
+              }
+            ]
+          },
+          {
+            "name": "List tasks - no token (401)",
+            "request": {
+              "auth": { "type": "noauth" },
+              "method": "GET",
+              "header": [],
+              "url": { "raw": "{{baseUrl}}/api/tasks", "host": ["{{baseUrl}}"], "path": ["api", "tasks"] }
+            },
+            "event": [
+              {
+                "listen": "test",
+                "script": {
+                  "type": "text/javascript",
+                  "exec": ["pm.test('Status is 401', () => pm.response.to.have.status(401));"]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
